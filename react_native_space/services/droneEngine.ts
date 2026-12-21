@@ -3,6 +3,8 @@
  * Uses sawtooth + sine one octave up through lowpass.
  */
 
+import { createAudioContext } from './audioBackend';
+
 class DroneEngine {
   private audioCtx: AudioContext | null = null;
   private osc1: OscillatorNode | null = null;
@@ -20,12 +22,11 @@ class DroneEngine {
 
   private ensureCtx(): AudioContext {
     if (!this.audioCtx) {
-      const W = typeof window !== 'undefined' ? (window as unknown as Record<string, unknown>) : undefined;
-      const ACtor = (W?.['AudioContext'] ?? W?.['webkitAudioContext']) as (new () => AudioContext) | undefined;
-      if (!ACtor) throw new Error('AudioContext not available');
-      this.audioCtx = new ACtor();
+      this.audioCtx = createAudioContext();
     }
-    if (this.audioCtx.state === 'suspended') this.audioCtx.resume();
+    if (this.audioCtx.state === 'suspended') {
+      this.audioCtx.resume().catch((e: unknown) => console.error('[drone] resume failed', e));
+    }
     return this.audioCtx;
   }
 
@@ -71,7 +72,8 @@ class DroneEngine {
       this.osc1.start();
       this.osc2.start();
       this._isPlaying = true;
-    } catch {
+    } catch (e) {
+      console.error('[drone] failed to start', e);
       this._isPlaying = false;
     }
   }

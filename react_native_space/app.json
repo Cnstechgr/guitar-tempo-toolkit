@@ -16,7 +16,8 @@
     },
     "android": {
       "permissions": [
-        "RECORD_AUDIO"
+        "android.permission.MODIFY_AUDIO_SETTINGS",
+        "android.permission.RECORD_AUDIO"
       ],
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
@@ -49,7 +50,19 @@
       "output": "single"
     },
     "plugins": [
-      "expo-router"
+      "expo-router",
+      [
+        "react-native-audio-api",
+        {
+          "iosBackgroundMode": false,
+          "androidForegroundService": false,
+          "androidPermissions": [
+            "android.permission.RECORD_AUDIO",
+            "android.permission.MODIFY_AUDIO_SETTINGS"
+          ],
+          "iosMicrophonePermission": "Guitar Tempo Toolkit uses the microphone for the guitar tuner. Audio is processed on your device and never recorded or sent anywhere."
+        }
+      ]
     ],
     "scheme": "abacusai1797884508"
   }
