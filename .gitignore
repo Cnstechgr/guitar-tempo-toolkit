@@ -1,0 +1,14 @@
+node_modules/
+.expo/
+dist/
+web-build/
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+.DS_Store
+*.jks
+*.keystore
+*.p8
+*.p12
+*.key
+.env*
