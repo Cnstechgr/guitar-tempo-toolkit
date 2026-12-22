@@ -29,6 +29,7 @@ We recommend releasing this app under the **MIT License** (permissive). This all
 All third-party dependencies are standard Expo and React Native packages, licensed under MIT or Apache-2.0:
 - `expo`, `react-native`, `react-native-paper` — MIT
 - `react-native-svg` — MIT
+- `react-native-audio-api` (Software Mansion) — MIT (native Web Audio engine used for all sound and tuner mic input on Android/iOS)
 - `@react-native-async-storage/async-storage` — MIT
 - `expo-keep-awake`, `expo-haptics` — MIT
 - `@expo-google-fonts/*` — OFL-1.1 (font license)

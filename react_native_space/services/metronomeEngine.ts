@@ -2,6 +2,7 @@
  * Metronome audio engine using Web Audio API with lookahead scheduling.
  * Works in web preview. On native, Web Audio is available through the JS engine.
  */
+import { createAudioContext } from './audioBackend';
 import type { SoundType, SubdivisionType, AccentLevel, NoteValue, EngineMode, EnginePhase } from '@/types';
 
 type TickCallback = (beatIndex: number, subIndex: number, barIndex: number, phase: EnginePhase, bpm: number) => void;
@@ -32,7 +33,7 @@ interface EngineConfig {
 }
 
 const LOOKAHEAD = 25; // ms
-const SCHEDULE_AHEAD = 0.1; // seconds
+const SCHEDULE_AHEAD = 0.15; // seconds (headroom for JS thread jank on phones)
 
 class MetronomeEngine {
   private audioCtx: AudioContext | null = null;
@@ -111,15 +112,12 @@ class MetronomeEngine {
 
   private ensureAudioContext(): AudioContext {
     if (!this.audioCtx) {
-      const W = typeof window !== 'undefined' ? (window as unknown as Record<string, unknown>) : undefined;
-      const ACtor = (W?.['AudioContext'] ?? W?.['webkitAudioContext']) as (new () => AudioContext) | undefined;
-      if (!ACtor) throw new Error('AudioContext not available');
-      this.audioCtx = new ACtor();
+      this.audioCtx = createAudioContext();
       this.masterGain = this.audioCtx.createGain();
       this.masterGain.connect(this.audioCtx.destination);
     }
     if (this.audioCtx.state === 'suspended') {
-      this.audioCtx.resume();
+      this.audioCtx.resume().catch((e: unknown) => console.error('[metronome] resume failed', e));
     }
     return this.audioCtx;
   }
@@ -372,7 +370,8 @@ class MetronomeEngine {
 
       this.nextNoteTime = ctx.currentTime + 0.05;
       this.timerId = setInterval(() => this.scheduler(), LOOKAHEAD);
-    } catch {
+    } catch (e) {
+      console.error('[metronome] failed to start audio', e);
       this.isRunning = false;
     }
   }
@@ -411,7 +410,9 @@ class MetronomeEngine {
       gain.connect(ctx.destination);
       osc.start(ctx.currentTime);
       osc.stop(ctx.currentTime + durationSec);
-    } catch {}
+    } catch (e) {
+      console.error('[metronome] reference tone failed', e);
+    }
   }
 
   dispose() {

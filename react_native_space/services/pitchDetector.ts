@@ -31,7 +31,9 @@ export function detectPitch(
   const SIZE = buffer.length;
   const corr = new Float32Array(SIZE);
 
-  for (let lag = 0; lag < SIZE; lag++) {
+  // Only lags up to SIZE/2 (+1 for interpolation) are ever read below.
+  const maxLag = Math.min(SIZE, Math.floor(SIZE / 2) + 2);
+  for (let lag = 0; lag < maxLag; lag++) {
     let sum = 0;
     for (let i = 0; i < SIZE - lag; i++) {
       sum += (buffer[i] ?? 0) * (buffer[i + lag] ?? 0);

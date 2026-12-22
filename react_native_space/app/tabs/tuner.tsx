@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { View, Text, StyleSheet, Pressable, ScrollView, Platform } from 'react-native';
+import { View, Text, StyleSheet, Pressable, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { SegmentedButtons } from 'react-native-paper';
 import MaterialDesignIcons from '@react-native-vector-icons/material-design-icons';
@@ -12,6 +12,7 @@ import { FontFamilies, Spacing, Radii, midiToFrequency, type Palette } from '@/c
 import { detectPitch, medianFilter, type PitchResult } from '@/services/pitchDetector';
 import { metronomeEngine } from '@/services/metronomeEngine';
 import { droneEngine } from '@/services/droneEngine';
+import { startMicCapture } from '@/services/audioBackend';
 import { loadTunerConfig, saveTunerConfig, loadDrone, saveDrone, DEFAULT_DRONE } from '@/services/storage';
 import type { DroneConfig } from '@/types';
 
@@ -26,10 +27,8 @@ export default function TunerScreen() {
   const [pitch, setPitch] = useState<PitchResult | null>(null);
   const [micPermission, setMicPermission] = useState<'granted' | 'denied' | 'prompt'>('prompt');
   const readingsRef = useRef<(PitchResult | null)[]>([]);
-  const analyserRef = useRef<AnalyserNode | null>(null);
-  const streamRef = useRef<MediaStream | null>(null);
-  const rafRef = useRef<number>(0);
-  const audioCtxRef = useRef<AudioContext | null>(null);
+  const stopCaptureRef = useRef<(() => void) | null>(null);
+  const activeRef = useRef(false);
 
   // Drone state
   const [drone, setDrone] = useState<DroneConfig>(DEFAULT_DRONE);
@@ -44,55 +43,43 @@ export default function TunerScreen() {
   const a4 = settings.a4;
 
   // Start/stop mic based on focus & segment
+  const a4Ref = useRef(a4);
+  a4Ref.current = a4;
   const startMic = useCallback(async () => {
-    if (Platform.OS !== 'web') {
-      // On native, mic tuner works only in installed build
-      setMicPermission('denied');
-      return;
-    }
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      setMicPermission('granted');
-      streamRef.current = stream;
-
-      const ctx = new AudioContext();
-      audioCtxRef.current = ctx;
-      const source = ctx.createMediaStreamSource(stream);
-      const analyser = ctx.createAnalyser();
-      analyser.fftSize = 4096;
-      source.connect(analyser);
-      analyserRef.current = analyser;
-
-      const buffer = new Float32Array(analyser.fftSize);
-      const detect = () => {
-        analyser.getFloatTimeDomainData(buffer);
-        const result = detectPitch(buffer, ctx.sampleRate, a4);
+      const stop = await startMicCapture((buffer, sampleRate) => {
+        const result = detectPitch(buffer, sampleRate, a4Ref.current);
         readingsRef.current.push(result);
         if (readingsRef.current.length > 10) readingsRef.current.shift();
         setPitch(medianFilter(readingsRef.current));
-        rafRef.current = requestAnimationFrame(detect);
-      };
-      rafRef.current = requestAnimationFrame(detect);
-    } catch {
+      });
+      if (!activeRef.current) {
+        stop();
+        return;
+      }
+      stopCaptureRef.current = stop;
+      setMicPermission('granted');
+    } catch (e) {
+      console.warn('[tuner] microphone unavailable', e);
       setMicPermission('denied');
     }
-  }, [a4]);
+  }, []);
 
   const stopMic = useCallback(() => {
-    cancelAnimationFrame(rafRef.current);
-    streamRef.current?.getTracks()?.forEach((t) => t.stop());
-    streamRef.current = null;
-    analyserRef.current = null;
-    audioCtxRef.current?.close().catch(() => {});
-    audioCtxRef.current = null;
+    stopCaptureRef.current?.();
+    stopCaptureRef.current = null;
     readingsRef.current = [];
     setPitch(null);
   }, []);
 
   useFocusEffect(
     useCallback(() => {
+      activeRef.current = segment === 'tuner';
       if (segment === 'tuner') startMic();
-      return () => stopMic();
+      return () => {
+        activeRef.current = false;
+        stopMic();
+      };
     }, [segment, startMic, stopMic])
   );
 
@@ -257,7 +244,7 @@ export default function TunerScreen() {
             </View>
 
             {/* Permission cards */}
-            {micPermission === 'prompt' && Platform.OS === 'web' && (
+            {micPermission === 'prompt' && (
               <View style={[s.card, { borderLeftWidth: 3, borderLeftColor: palette.gold }]}>
                 <Text style={{ color: palette.text, fontSize: 15, fontFamily: FontFamilies.bodyRegular, marginBottom: 8 }}>
                   Allow microphone access to tune
@@ -268,11 +255,15 @@ export default function TunerScreen() {
                 </Pressable>
               </View>
             )}
-            {micPermission === 'denied' && Platform.OS !== 'web' && (
+            {micPermission === 'denied' && (
               <View style={[s.card, { borderLeftWidth: 3, borderLeftColor: palette.accent }]}>
-                <Text style={{ color: palette.text, fontSize: 15, fontFamily: FontFamilies.bodyRegular }}>
-                  The tuner works in the installed app and in the web preview.
+                <Text style={{ color: palette.text, fontSize: 15, fontFamily: FontFamilies.bodyRegular, marginBottom: 8 }}>
+                  Microphone access is needed for the tuner. If you blocked it, enable it in your phone's app settings.
                 </Text>
+                <Pressable style={[s.mainBtn, { backgroundColor: palette.gold }]} onPress={startMic} accessibilityLabel="Try microphone again">
+                  <MaterialDesignIcons name="microphone" size={20} color={palette.goldOnGold} />
+                  <Text style={[s.mainBtnText, { color: palette.goldOnGold }]}>Try again</Text>
+                </Pressable>
               </View>
             )}
 
