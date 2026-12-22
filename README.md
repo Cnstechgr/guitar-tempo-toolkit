@@ -1,6 +1,17 @@
 # Guitar Tempo Toolkit
 
-A comprehensive guitar-focused metronome and practice app built with React Native and Expo.
+A comprehensive guitar-focused metronome and practice app for Android, built with React Native and Expo.
+
+<p align="center">
+  <img src="docs/screenshots/metronome.png" width="200" alt="Metronome" />
+  <img src="docs/screenshots/tuner.png" width="200" alt="Tuner" />
+  <img src="docs/screenshots/scales.png" width="200" alt="Scales and chords" />
+</p>
+
+## 📥 Download
+
+Get the latest APK from the [**Releases**](../../releases/latest) page and open it on your Android phone.
+Android will ask you to allow "Install unknown apps" for your browser or file manager. If Google Play Protect warns about an unknown app, tap **More details → Install anyway**. To update, install the new APK over the old one; your settings and presets are kept.
 
 ## Features
 
@@ -54,12 +65,20 @@ A comprehensive guitar-focused metronome and practice app built with React Nativ
 - Practice history reset
 - Open-source licences screen
 
+## Screenshots
+
+| Metronome | Trainer | Tuner |
+|:---:|:---:|:---:|
+| <img src="docs/screenshots/metronome.png" width="240" alt="Metronome screen" /> | <img src="docs/screenshots/trainer.png" width="240" alt="Speed trainer screen" /> | <img src="docs/screenshots/tuner.png" width="240" alt="Chromatic tuner screen" /> |
+| **Scales & Chords** | **Presets** | **Settings** |
+| <img src="docs/screenshots/scales.png" width="240" alt="Scale fretboard screen" /> | <img src="docs/screenshots/presets.png" width="240" alt="Presets screen" /> | <img src="docs/screenshots/settings.png" width="240" alt="Settings screen" /> |
+
 ## Tech Stack
 
 - **Framework**: React Native + Expo (SDK 58)
 - **Language**: TypeScript
 - **UI**: react-native-paper (Material Design 3)
-- **Audio**: Web Audio API (AudioContext, OscillatorNode, GainNode, BiquadFilterNode)
+- **Audio**: Web Audio API — the browser implementation on web, [react-native-audio-api](https://github.com/software-mansion/react-native-audio-api) (MIT) on Android/iOS
 - **Graphics**: react-native-svg for fretboard and tuner gauge
 - **Persistence**: AsyncStorage
 - **Fonts**: Barlow Condensed (display), Inter (body)
@@ -67,6 +86,8 @@ A comprehensive guitar-focused metronome and practice app built with React Nativ
 ## Running Locally
 
 ```bash
+cd react_native_space
+
 # Install dependencies
 yarn install
 
@@ -76,18 +97,23 @@ npx expo start
 # Run on web
 npx expo start --web
 
-# Run on Android
-npx expo start --android
-
-# Run on iOS
-npx expo start --ios
 ```
+
+The sound engine and tuner use a native module, so on a phone they need a native build (not Expo Go).
 
 ## Building
 
-Builds are created through the Abacus AI platform's Deploy button, which produces:
-- Android APK (preview) and AAB (production) via prebuild + Gradle
-- iOS builds via prebuild + Xcode, uploaded to TestFlight
+To build an APK yourself (requires the Android SDK and JDK 17+):
+
+```bash
+cd react_native_space
+yarn install
+npx expo prebuild --platform android
+cd android && ./gradlew assembleRelease
+# APK: android/app/build/outputs/apk/release/app-release.apk
+```
+
+`app.json` contains build-platform identifiers (package name, scheme); change `android.package` to your own before publishing your own builds.
 
 ## License
 
